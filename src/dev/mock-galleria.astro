@@ -4,6 +4,7 @@
 import Layout from "../layouts/Layout.astro";
 import Container from "../components/Container.astro";
 import Gallery from "../components/Gallery.astro";
+import Lightbox from "../components/Lightbox.astro";
 import SectionHeading from "../components/ui/SectionHeading.astro";
 import { sanityClient } from "../sanity/lib/client";
 
@@ -16,5 +17,6 @@ const images = await sanityClient.fetch<any[]>(
 	<Container class="page-top">
 		<SectionHeading as="h1" size="lg" title="Prova galleria" class="mb-6" />
 		<Gallery images={images} />
+		<Lightbox />
 	</Container>
 </Layout>

@@ -5,6 +5,7 @@ import PortableTextBody from "../../components/PortableTextBody";
 import NewsCard from "../../components/NewsCard.astro";
 import EventMiniRow from "../../components/EventMiniRow.astro";
 import Gallery from "../../components/Gallery.astro";
+import Lightbox from "../../components/Lightbox.astro";
 import Badge from "../../components/ui/Badge.astro";
 import Icon from "../../components/ui/Icon.astro";
 import SectionHeading from "../../components/ui/SectionHeading.astro";
@@ -88,15 +89,9 @@ function attachmentMeta(file: (typeof attachments)[number]) {
 
 			{
 				cover && (
-					<img
-						src={urlFor(cover).width(2400).height(1200).auto("format").url()}
-						width="2400"
-						height="1200"
-						alt={cover.alt || ""}
-						class="post-cover"
-						loading="eager"
-						decoding="async"
-					/>
+					<a href={urlFor(cover).width(2400).auto("format").url()} class="post-cover" data-lightbox-item>
+						<img src={urlFor(cover).width(1600).auto("format").url()} alt={cover.alt || ""} loading="eager" decoding="async" />
+					</a>
 				)
 			}
 
@@ -190,6 +185,7 @@ function attachmentMeta(file: (typeof attachments)[number]) {
 			}
 		</article>
 	</Container>
+	{cover && <Lightbox />}
 </Layout>
 
 <style>
@@ -213,13 +209,21 @@ function attachmentMeta(file: (typeof attachments)[number]) {
 		text-wrap: balance;
 	}
 	.post-cover {
-		display: block;
-		width: 100%;
-		height: auto;
-		aspect-ratio: 2 / 1;
-		object-fit: cover;
-		border-radius: var(--radius-lg);
+		display: flex;
+		justify-content: center;
 		margin-top: 36px;
+		background: var(--bg-sunken);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		cursor: zoom-in;
+	}
+	.post-cover img {
+		display: block;
+		width: auto;
+		height: auto;
+		max-width: 100%;
+		max-height: min(80vh, 900px);
+		object-fit: contain;
 	}
 	.post-layout {
 		display: flex;
