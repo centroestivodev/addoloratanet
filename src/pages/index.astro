@@ -140,7 +140,7 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 
 	{
 		presepe.count > 0 && (
-			<Container class="home-section">
+			<Container class="home-section presepe-section">
 				<a href="/selfie-presepe" class="presepe-banner">
 					<span class="presepe-banner__photos" aria-hidden="true">
 						{presepe.images.map((img) => (
@@ -148,10 +148,7 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 						))}
 					</span>
 					<span class="presepe-banner__text">
-						<span class="presepe-banner__eyebrow">Natale {presepeYear}</span>
-						<span class="presepe-banner__title">
-							Selfie <em>Presepe</em>
-						</span>
+						<span class="presepe-banner__title">Selfie Presepe</span>
 						<span class="presepe-banner__desc">
 							{presepe.count === 1 ? "Il primo presepe è arrivato" : `${presepe.count} presepi delle nostre case`}: guardali tutti
 						</span>
@@ -255,7 +252,7 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 		display: flex;
 		align-items: center;
 		gap: 24px;
-		padding: 20px 28px;
+		padding: 12px 24px;
 		border-radius: var(--radius-lg);
 		background:
 			radial-gradient(1.5px 1.5px at 12% 30%, #fff 50%, transparent 51%),
@@ -304,17 +301,8 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 		flex-direction: column;
 		gap: 2px;
 	}
-	.presepe-banner__eyebrow {
-		color: var(--text-on-dark-muted);
-		font-size: var(--fs-eyebrow);
-		letter-spacing: var(--ls-eyebrow);
-		text-transform: uppercase;
-	}
 	.presepe-banner__title {
 		font: var(--type-h3);
-	}
-	.presepe-banner__title em {
-		color: var(--ochre-300);
 	}
 	.presepe-banner__desc {
 		color: var(--text-on-dark-muted);
@@ -323,7 +311,7 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 	@media (max-width: 640px) {
 		.presepe-banner {
 			gap: 16px;
-			padding: 16px 18px;
+			padding: 12px 16px;
 		}
 		.presepe-banner__photos img {
 			width: 48px;
@@ -477,6 +465,13 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 	}
 	:global(.home-section) {
 		margin-top: var(--section-gap);
+	}
+	/* La striscia del presepe sta vicina a ciò che ha sopra e sotto */
+	:global(.home-section.presepe-section) {
+		margin-top: 20px;
+	}
+	:global(.presepe-section + .home-section) {
+		margin-top: 32px;
 	}
 	.home-grid {
 		display: grid;
