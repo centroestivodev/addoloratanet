@@ -1,0 +1,41 @@
+---
+// Voce del menu principale che apre una tendina di link (l'apertura è gestita in Navbar.astro)
+import Icon from "./ui/Icon.astro";
+
+export interface MenuLink {
+	href: string;
+	label: string;
+	external?: boolean;
+}
+
+interface Props {
+	label: string;
+	links: MenuLink[];
+	isCurrent: (href: string) => boolean;
+}
+
+const { label, links, isCurrent } = Astro.props;
+const current = (l: MenuLink) => !l.external && isCurrent(l.href);
+---
+
+<div class="site-nav__menu" data-dropdown>
+	<button type="button" class:list={["site-nav__link", { "is-active": links.some(current) }]} aria-expanded="false" aria-haspopup="true" data-dropdown-toggle>
+		{label}<Icon name="chevron-down" size={16} />
+	</button>
+	<div class="site-nav__dropdown">
+		{
+			links.map((l) => (
+				<a
+					href={l.href}
+					class:list={{ "is-current": current(l) }}
+					aria-current={current(l) ? "page" : undefined}
+					target={l.external ? "_blank" : undefined}
+					rel={l.external ? "noopener" : undefined}
+				>
+					{l.label}
+					{l.external && <Icon name="external-link" size={14} />}
+				</a>
+			))
+		}
+	</div>
+</div>

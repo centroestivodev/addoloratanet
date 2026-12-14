@@ -1,0 +1,379 @@
+---
+// Il tavolo del Selfie Presepe: polaroid sparse su un velluto blu stellato, che al tocco
+// si ingrandiscono nel visore. Usato dalla pagina /selfie-presepe.
+import Container from "../Container.astro";
+import SectionHeading from "../ui/SectionHeading.astro";
+import PolaroidViewer from "./PolaroidViewer.astro";
+import { urlFor } from "../../sanity/lib/image";
+import SendPhoto from "./SendPhoto.astro";
+
+export interface Selfie {
+	_id: string;
+	family: string;
+	caption?: string;
+	image: any;
+	alt?: string;
+	width?: number;
+	height?: number;
+}
+
+interface Props {
+	year: number;
+	// Le edizioni con almeno una foto, dalla più recente
+	years: number[];
+	selfies: Selfie[];
+	// Indirizzo della pagina, per i link alle altre edizioni
+	basePath: string;
+}
+
+const { year, years, selfies, basePath } = Astro.props;
+
+// Numeri pseudo-casuali ma sempre uguali per lo stesso seme: ogni polaroid ha la sua
+// inclinazione fissa e il tavolo non si rimescola quando arriva una foto nuova
+function seeded(seed: string) {
+	let h = 2166136261;
+	for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+	return () => {
+		h = Math.imul(h ^ (h >>> 15), 2246822507);
+		h = Math.imul(h ^ (h >>> 13), 3266489909);
+		return ((h ^= h >>> 16) >>> 0) / 4294967296;
+	};
+}
+const between = (rand: () => number, min: number, max: number) => min + rand() * (max - min);
+
+const polaroids = selfies.map((s) => {
+	const rand = seeded(s._id);
+	// Inclinazione tra 2° e 7°, a sinistra o a destra
+	const rotation = between(rand, 2, 7) * (rand() < 0.5 ? -1 : 1);
+	return {
+		...s,
+		style: [
+			`--r:${rotation.toFixed(1)}deg`,
+			`--x:${between(rand, -10, 10).toFixed(0)}px`,
+			`--y:${between(rand, -6, 14).toFixed(0)}px`,
+		].join(";"),
+		tape: rand() < 0.45,
+		thumb: urlFor(s.image).width(520).height(520).fit("crop").auto("format").url(),
+		full: urlFor(s.image).width(1800).auto("format").url(),
+		ar: s.width && s.height ? (s.width / s.height).toFixed(4) : "1",
+	};
+});
+
+// Il cielo: stelle sparse con un seme fisso
+const sky = seeded("cielo-di-betlemme");
+const stars = Array.from({ length: 90 }, () => ({
+	style: [
+		`left:${between(sky, 0, 100).toFixed(2)}%`,
+		`top:${between(sky, 0, 100).toFixed(2)}%`,
+		`--s:${(sky() < 0.85 ? between(sky, 1, 2) : between(sky, 2.5, 3.5)).toFixed(1)}px`,
+		`--o:${between(sky, 0.35, 0.95).toFixed(2)}`,
+		`--d:${between(sky, 2.5, 6).toFixed(1)}s`,
+		`--w:${between(sky, 0, 6).toFixed(1)}s`,
+	].join(";"),
+}));
+
+const countLabel = selfies.length === 1 ? "1 presepe" : `${selfies.length} presepi`;---
+
+<section class="velvet">
+	<div class="velvet__sky" aria-hidden="true">
+		{stars.map((s) => <span class="star" style={s.style} />)}
+		<span class="comet" />
+	</div>
+
+	<Container class="velvet__inner">
+		<SectionHeading
+			as="h1"
+			size="lg"
+			onDark
+			align="center"
+			title="Selfie Presepe"
+			description="Tocca una foto per vederla da vicino."
+		/>
+
+		{
+			years.length > 1 && (
+				<nav class="years" aria-label="Edizioni">
+					{years.map((y) => (
+						<a href={y === years[0] ? basePath : `${basePath}?anno=${y}`} class:list={{ "is-active": y === year }} aria-current={y === year ? "page" : undefined}>
+							{y}
+						</a>
+					))}
+				</nav>
+			)
+		}
+
+		{
+			polaroids.length > 0 ? (
+				<>
+					<p class="count">{countLabel}</p>
+					<SendPhoto />
+					<ul class="table">
+						{polaroids.map((p) => (
+							<li style={p.style}>
+								<a
+									class:list={["polaroid", { "polaroid--tape": p.tape }]}
+									href={p.full}
+									data-polaroid
+									data-full={p.full}
+									data-ar={p.ar}
+									data-family={p.family}
+									data-caption={p.caption}
+								>
+									<img src={p.thumb} width="520" height="520" alt={p.alt || `Il presepe di ${p.family}`} loading="lazy" decoding="async" draggable="false" />
+									<span class="polaroid__family">{p.family}</span>
+								</a>
+							</li>
+						))}
+					</ul>
+					<SendPhoto class="send--end" />
+				</>
+			) : (
+				<>
+					<p class="empty">Le prime foto arriveranno presto: torna a trovarci nei prossimi giorni!</p>
+					<SendPhoto />
+				</>
+			)
+		}
+	</Container>
+</section>
+
+<PolaroidViewer />
+
+<style>
+	/* Velluto blu: due luci morbide sul tessuto e una grana leggera */
+	.velvet {
+		position: relative;
+		overflow: hidden;
+		isolation: isolate;
+		margin-bottom: calc(-1 * var(--section-gap));
+		padding: 56px 0 96px;
+		background:
+			radial-gradient(ellipse 70% 45% at 25% 0%, rgb(124 158 205 / 0.22), transparent 70%),
+			radial-gradient(ellipse 60% 40% at 85% 100%, rgb(59 168 187 / 0.12), transparent 70%),
+			linear-gradient(180deg, var(--navy-800), var(--navy-900) 70%);
+		color: var(--text-on-dark);
+	}
+	.velvet::before {
+		content: "";
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		opacity: 0.35;
+		mix-blend-mode: soft-light;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	}
+	.velvet__sky {
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+	}
+	.star {
+		position: absolute;
+		width: var(--s);
+		height: var(--s);
+		border-radius: 50%;
+		background: #fff;
+		opacity: var(--o);
+		box-shadow: 0 0 calc(var(--s) * 2) rgb(255 255 255 / 0.6);
+		animation: twinkle var(--d) ease-in-out var(--w) infinite alternate;
+	}
+	@keyframes twinkle {
+		to {
+			opacity: calc(var(--o) * 0.3);
+		}
+	}
+	/* La stella cometa in alto a destra */
+	.comet {
+		position: absolute;
+		top: 64px;
+		right: max(6%, 40px);
+		width: 10px;
+		height: 10px;
+		border-radius: 50%;
+		background: #fff8e6;
+		box-shadow:
+			0 0 8px 3px rgb(255 248 230 / 0.9),
+			0 0 28px 10px rgb(228 176 90 / 0.45);
+	}
+	.comet::before {
+		content: "";
+		position: absolute;
+		top: 50%;
+		right: 50%;
+		width: clamp(120px, 22vw, 260px);
+		height: 3px;
+		transform-origin: right center;
+		transform: translateY(-50%) rotate(-24deg);
+		border-radius: 3px;
+		background: linear-gradient(to left, rgb(255 236 200 / 0.85), rgb(228 176 90 / 0.25) 45%, transparent);
+	}
+
+	.velvet__inner {
+		position: relative;
+	}
+	.velvet :global(.section-heading__description) {
+		max-width: 52ch;
+		margin-inline: auto;
+	}
+
+	.years {
+		display: flex;
+		justify-content: center;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 24px;
+	}
+	.years a {
+		padding: 6px 16px;
+		border: 1px solid rgb(255 255 255 / 0.25);
+		border-radius: var(--radius-pill);
+		color: var(--text-on-dark-muted);
+		font-size: var(--fs-sm);
+		font-variant-numeric: tabular-nums;
+		text-decoration: none;
+	}
+	.years a:hover {
+		border-color: rgb(255 255 255 / 0.5);
+		color: #fff;
+	}
+	.years a.is-active {
+		border-color: var(--ochre-300);
+		background: var(--ochre-300);
+		color: var(--navy-900);
+		font-weight: var(--fw-semibold);
+	}
+
+	.count,
+	.empty {
+		margin-top: 20px;
+		text-align: center;
+		color: var(--text-on-dark-muted);
+		font-size: var(--fs-sm);
+		letter-spacing: var(--ls-wide);
+	}
+	.empty {
+		margin: 56px auto 0;
+		max-width: 36ch;
+		font-family: var(--font-display);
+		font-style: italic;
+		font-size: var(--fs-lead);
+	}
+
+	/* Il tavolo: una griglia, ma ogni polaroid è spostata e inclinata a modo suo */
+	.table {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(40vw, 220px), 1fr));
+		gap: 48px 32px;
+		margin: 40px 0 0;
+		padding: 16px 8px 0;
+		list-style: none;
+	}
+
+	.polaroid {
+		position: relative;
+		display: block;
+		padding: 10px 10px 0;
+		background: #fdfcf8;
+		border-radius: 2px;
+		color: var(--ink-900);
+		text-decoration: none;
+		box-shadow:
+			0 18px 30px -12px rgb(0 0 0 / 0.65),
+			0 2px 4px rgb(0 0 0 / 0.3);
+		transform: translate(var(--x), var(--y)) rotate(var(--r));
+		transition:
+			transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+			box-shadow 0.35s ease;
+	}
+	.polaroid:hover,
+	.polaroid:focus-visible {
+		z-index: 2;
+		transform: translate(var(--x), calc(var(--y) - 8px)) rotate(0deg) scale(1.06);
+		box-shadow:
+			0 34px 50px -16px rgb(0 0 0 / 0.75),
+			0 4px 10px rgb(0 0 0 / 0.3);
+	}
+	.polaroid:focus-visible {
+		outline: 3px solid var(--ochre-300);
+		outline-offset: 4px;
+	}
+	/* Mentre è ingrandita, sul tavolo resta solo il suo posto */
+	.polaroid.is-lifted {
+		visibility: hidden;
+	}
+	/* Le foto sono delle famiglie: niente trascinamento, selezione o menu del tocco prolungato su iPhone.
+	   Chi vuole può sempre fare uno screenshot, ma salvarle non è più a un clic di distanza */
+	.polaroid,
+	.polaroid img {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+		-webkit-user-drag: none;
+	}
+	.polaroid img {
+		display: block;
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+		object-fit: cover;
+		background: var(--stone-200);
+	}
+	.polaroid__family {
+		display: block;
+		padding: 12px 4px 16px;
+		overflow: hidden;
+		text-align: center;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-family: var(--font-display);
+		font-style: italic;
+		font-size: 1.05rem;
+	}
+	/* Un pezzo di nastro adesivo su qualche polaroid */
+	.polaroid--tape::before {
+		content: "";
+		position: absolute;
+		top: -12px;
+		left: 50%;
+		width: 76px;
+		height: 24px;
+		transform: translateX(-50%) rotate(calc(var(--r) * -0.8));
+		background: rgb(247 230 198 / 0.72);
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+	}
+
+	@media (max-width: 640px) {
+		.velvet {
+			padding-top: 40px;
+		}
+		.table {
+			gap: 32px 18px;
+			padding-inline: 4px;
+		}
+		.polaroid {
+			padding: 7px 7px 0;
+		}
+		.polaroid__family {
+			padding: 8px 2px 10px;
+			font-size: 0.9rem;
+		}
+		.polaroid--tape::before {
+			width: 56px;
+			height: 18px;
+			top: -9px;
+		}
+		.comet {
+			top: 28px;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.star {
+			animation: none;
+		}
+		.polaroid {
+			transition: none;
+		}
+	}
+</style>

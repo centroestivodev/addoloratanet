@@ -1,0 +1,36 @@
+---
+// Selfie Presepe: le foto che i parrocchiani mandano con il loro presepe, sparse come
+// polaroid su un velluto blu stellato. Le foto si caricano da Sanity (tipo "Selfie Presepe").
+import Layout from "../layouts/Layout.astro";
+import PresepeTable, { type Selfie } from "../components/presepe/PresepeTable.astro";
+import { setCdnCache } from "../lib/cache";
+import { sanityClient } from "../sanity/lib/client";
+
+// Pagina generata a ogni richiesta: l'edizione arriva dall'indirizzo (?anno=…)
+export const prerender = false;
+
+setCdnCache(Astro.response.headers);
+
+const years = (
+	await sanityClient.fetch<number[]>(`array::unique(*[_type == "selfiePresepe" && defined(image.asset) && defined(year)].year)`)
+).sort((a, b) => b - a);
+
+const requestedYear = Number(Astro.url.searchParams.get("anno"));
+const year = years.includes(requestedYear) ? requestedYear : (years[0] ?? new Date().getFullYear());
+
+const selfies = await sanityClient.fetch<Selfie[]>(
+	`*[_type == "selfiePresepe" && defined(image.asset) && year == $year] | order(_createdAt desc){
+		_id, family, caption, image, "alt": image.alt,
+		"width": image.asset->metadata.dimensions.width,
+		"height": image.asset->metadata.dimensions.height
+	}`,
+	{ year },
+);
+---
+
+<Layout
+	title={`Selfie Presepe ${year}`}
+	description="Le foto dei presepi delle famiglie della Parrocchia Santa Maria Addolorata: un selfie con il proprio presepe di casa."
+>
+	<PresepeTable year={year} years={years} selfies={selfies} basePath="/selfie-presepe" />
+</Layout>

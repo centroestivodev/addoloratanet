@@ -16,6 +16,7 @@ const STATIC_PATHS = [
   '/info/dove-siamo',
   '/info/attivita',
   '/sostienici',
+  '/selfie-presepe',
 ]
 
 interface Entry {

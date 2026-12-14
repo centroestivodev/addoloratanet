@@ -40,7 +40,12 @@ setCdnCache(Astro.response.headers);
 const today = todayInRome();
 
 // Prossimi eventi (compresi quelli di più giorni ancora in corso) e ultime notizie
-const { events, eventsToday, posts, recurring, specialDay } = await sanityClient.fetch<{
+// Selfie Presepe: a dicembre e a gennaio la home mostra l'edizione del Natale in corso, se ha già delle foto
+const [todayYear, todayMonth] = today.split("-").map(Number);
+const presepeYear = todayMonth === 12 ? todayYear : todayMonth === 1 ? todayYear - 1 : null;
+
+const { events, eventsToday, posts, recurring, specialDay, presepe } = await sanityClient.fetch<{
+	presepe: { count: number; images: any[] };
 	events: EventCard[];
 	eventsToday: EventToday[];
 	posts: PostCard[];
@@ -54,9 +59,13 @@ const { events, eventsToday, posts, recurring, specialDay } = await sanityClient
 			| order(coalesce(publishedAt, _createdAt) desc)[0...9]{ ${POST_CARD_FIELDS} },
 		"eventsToday": *[_type == "event" && defined(slug.current) && eventDate <= $today && coalesce(endDate, eventDate) >= $today]{ ${EVENT_TODAY_FIELDS} },
 		"recurring": ${RECURRING_EVENTS},
-		"specialDay": *[_type == "massSpecialDay" && date == $today] | order(_updatedAt desc)[0]{ ${MASS_SPECIAL_DAY_FIELDS} }
+		"specialDay": *[_type == "massSpecialDay" && date == $today] | order(_updatedAt desc)[0]{ ${MASS_SPECIAL_DAY_FIELDS} },
+		"presepe": {
+			"count": count(*[_type == "selfiePresepe" && defined(image.asset) && year == $presepeYear]),
+			"images": *[_type == "selfiePresepe" && defined(image.asset) && year == $presepeYear] | order(_createdAt desc)[0...3].image
+		}
 	}`,
-	{ today },
+	{ today, presepeYear },
 );
 
 const quickLinks = [
@@ -128,6 +137,30 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 			<TodayInParish items={todayItems(recurring, eventsToday, today)} />
 		</div>
 	</div>
+
+	{
+		presepe.count > 0 && (
+			<Container class="home-section">
+				<a href="/selfie-presepe" class="presepe-banner">
+					<span class="presepe-banner__photos" aria-hidden="true">
+						{presepe.images.map((img) => (
+							<img src={urlFor(img).width(160).height(160).fit("crop").auto("format").url()} width="80" height="80" alt="" loading="lazy" />
+						))}
+					</span>
+					<span class="presepe-banner__text">
+						<span class="presepe-banner__eyebrow">Natale {presepeYear}</span>
+						<span class="presepe-banner__title">
+							Selfie <em>Presepe</em>
+						</span>
+						<span class="presepe-banner__desc">
+							{presepe.count === 1 ? "Il primo presepe è arrivato" : `${presepe.count} presepi delle nostre case`}: guardali tutti
+						</span>
+					</span>
+					<Icon name="arrow-right" size={22} />
+				</a>
+			</Container>
+		)
+	}
 
 	{
 		(posts.length > 0 || events.length > 0) && (
@@ -217,6 +250,90 @@ const todayLabel = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "num
 </Layout>
 
 <style>
+	/* Selfie Presepe: striscia di velluto blu con tre polaroid in miniatura */
+	.presepe-banner {
+		display: flex;
+		align-items: center;
+		gap: 24px;
+		padding: 20px 28px;
+		border-radius: var(--radius-lg);
+		background:
+			radial-gradient(1.5px 1.5px at 12% 30%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 38% 75%, rgb(255 255 255 / 0.8) 50%, transparent 51%),
+			radial-gradient(1.5px 1.5px at 64% 20%, rgb(255 255 255 / 0.9) 50%, transparent 51%),
+			radial-gradient(1px 1px at 82% 65%, #fff 50%, transparent 51%),
+			radial-gradient(1px 1px at 93% 25%, rgb(255 255 255 / 0.7) 50%, transparent 51%),
+			radial-gradient(ellipse 60% 90% at 20% 0%, rgb(124 158 205 / 0.25), transparent 70%),
+			linear-gradient(135deg, var(--navy-800), var(--navy-900));
+		color: #fff;
+		text-decoration: none;
+		box-shadow: var(--shadow-md);
+		transition: transform 0.25s ease;
+	}
+	.presepe-banner:hover {
+		transform: translateY(-2px);
+	}
+	.presepe-banner__photos {
+		display: flex;
+		flex-shrink: 0;
+		padding-left: 8px;
+	}
+	.presepe-banner__photos img {
+		width: 64px;
+		height: 72px;
+		margin-left: -14px;
+		padding: 4px 4px 12px;
+		object-fit: cover;
+		background: #fdfcf8;
+		box-shadow: 0 6px 12px -4px rgb(0 0 0 / 0.6);
+		transform: rotate(-7deg);
+		transition: transform 0.3s ease;
+	}
+	.presepe-banner__photos img:nth-child(2) {
+		transform: rotate(4deg) translateY(-4px);
+	}
+	.presepe-banner__photos img:nth-child(3) {
+		transform: rotate(-2deg) translateY(3px);
+	}
+	.presepe-banner:hover .presepe-banner__photos img {
+		transform: rotate(0deg);
+	}
+	.presepe-banner__text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.presepe-banner__eyebrow {
+		color: var(--text-on-dark-muted);
+		font-size: var(--fs-eyebrow);
+		letter-spacing: var(--ls-eyebrow);
+		text-transform: uppercase;
+	}
+	.presepe-banner__title {
+		font: var(--type-h3);
+	}
+	.presepe-banner__title em {
+		color: var(--ochre-300);
+	}
+	.presepe-banner__desc {
+		color: var(--text-on-dark-muted);
+		font-size: var(--fs-sm);
+	}
+	@media (max-width: 640px) {
+		.presepe-banner {
+			gap: 16px;
+			padding: 16px 18px;
+		}
+		.presepe-banner__photos img {
+			width: 48px;
+			height: 56px;
+			margin-left: -18px;
+		}
+		.presepe-banner__photos img:nth-child(n + 3) {
+			display: none;
+		}
+	}
 	.hero {
 		position: relative;
 		height: min(72vh, 600px);
