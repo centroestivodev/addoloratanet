@@ -1,0 +1,362 @@
+---
+// Visore delle polaroid del Selfie Presepe: toccando una polaroid marcata con data-polaroid
+// questa "vola" dal tavolo al centro dello schermo e si ingrandisce, con il nome sotto.
+// Si scorre con frecce, tastiera o swipe; il tasto indietro del telefono la richiude.
+// I link restano validi se il JavaScript non parte.
+---
+
+<dialog class="viewer" data-viewer aria-label="Foto ingrandita">
+	<button type="button" class="viewer__btn viewer__close" aria-label="Chiudi" data-viewer-close>×</button>
+	<button type="button" class="viewer__btn viewer__nav viewer__prev" aria-label="Foto precedente" data-viewer-prev>‹</button>
+	<figure class="viewer__card" data-viewer-card>
+		<div class="viewer__photo" data-viewer-photo>
+			<img alt="" draggable="false" data-viewer-image />
+		</div>
+		<figcaption class="viewer__caption">
+			<span class="viewer__family" data-viewer-family></span>
+			<span class="viewer__text" data-viewer-text></span>
+		</figcaption>
+	</figure>
+	<button type="button" class="viewer__btn viewer__nav viewer__next" aria-label="Foto successiva" data-viewer-next>›</button>
+	<span class="viewer__count" data-viewer-count></span>
+</dialog>
+
+<script>
+	const dialog = document.querySelector<HTMLDialogElement>("[data-viewer]");
+	const card = document.querySelector<HTMLElement>("[data-viewer-card]");
+	const photo = document.querySelector<HTMLElement>("[data-viewer-photo]");
+	const image = document.querySelector<HTMLImageElement>("[data-viewer-image]");
+	const family = document.querySelector<HTMLElement>("[data-viewer-family]");
+	const text = document.querySelector<HTMLElement>("[data-viewer-text]");
+	const count = document.querySelector<HTMLElement>("[data-viewer-count]");
+	const prev = document.querySelector<HTMLButtonElement>("[data-viewer-prev]");
+	const next = document.querySelector<HTMLButtonElement>("[data-viewer-next]");
+	const items = Array.from(document.querySelectorAll<HTMLAnchorElement>("[data-polaroid]"));
+
+	if (dialog && card && photo && image && family && text && count && prev && next && items.length > 0) {
+		const multiple = items.length > 1;
+		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+		const EASE = "cubic-bezier(.2,.8,.2,1)";
+		let index = 0;
+		let closing = false;
+		// history.back() non è immediato: finché non arriva popstate una nuova apertura aspetta il suo turno
+		let backPending = false;
+		let queued: number | undefined;
+
+		const rotationOf = (link: HTMLElement) => parseFloat(getComputedStyle(link).getPropertyValue("--r")) || 0;
+
+		// La polaroid sul tavolo resta "vuota" mentre è in mano a chi guarda
+		const setLifted = (i: number | undefined) => {
+			items.forEach((link, j) => link.classList.toggle("is-lifted", j === i));
+		};
+
+		const show = (i: number) => {
+			index = (i + items.length) % items.length;
+			const link = items[index];
+			image.classList.remove("is-loaded");
+			// La miniatura, già scaricata, fa da segnaposto finché arriva la foto grande
+			const thumb = link.querySelector("img")?.currentSrc;
+			photo.style.backgroundImage = thumb ? `url("${thumb}")` : "";
+			image.src = link.dataset.full ?? link.href;
+			image.alt = link.querySelector("img")?.alt ?? "";
+			card.style.setProperty("--ar", link.dataset.ar ?? "1");
+			family.textContent = link.dataset.family ?? "";
+			text.textContent = link.dataset.caption ?? "";
+			text.hidden = !link.dataset.caption;
+			count.textContent = multiple ? `${index + 1} / ${items.length}` : "";
+			if (dialog.open) setLifted(index);
+			// Prepara la foto successiva per uno scorrimento senza attese
+			if (multiple) new Image().src = items[(index + 1) % items.length].dataset.full ?? "";
+		};
+
+		image.addEventListener("load", () => image.classList.add("is-loaded"));
+
+		// Trasformazione che porta la polaroid grande sopra quella piccola sul tavolo
+		const transformFromTable = (link: HTMLElement) => {
+			const from = link.getBoundingClientRect();
+			const to = card.getBoundingClientRect();
+			const visible = from.bottom > 0 && from.top < window.innerHeight && from.width > 0;
+			if (!visible || to.width === 0) return undefined;
+			// Le misure senza rotazione: il riquadro di una polaroid storta è più largo di lei
+			const scale = link.offsetWidth / card.offsetWidth;
+			const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+			const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+			return `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${rotationOf(link)}deg)`;
+		};
+
+		const open = (i: number) => {
+			closing = false;
+			show(i);
+			dialog.showModal();
+			setLifted(index);
+			history.pushState({ polaroid: true }, "");
+			if (reduceMotion.matches) return;
+			const from = transformFromTable(items[index]);
+			card.animate(
+				from ? [{ transform: from }, { transform: "none" }] : [{ opacity: 0, transform: "scale(.92)" }, { opacity: 1, transform: "none" }],
+				{ duration: 460, easing: EASE },
+			);
+		};
+
+		// Rimette la polaroid sul tavolo, poi chiude
+		const hide = () => {
+			if (!dialog.open || closing) return;
+			closing = true;
+			const done = () => {
+				dialog.close();
+				dialog.classList.remove("is-closing");
+				image.removeAttribute("src");
+				setLifted(undefined);
+				closing = false;
+			};
+			if (reduceMotion.matches) return done();
+			dialog.classList.add("is-closing");
+			const to = transformFromTable(items[index]);
+			const animation = card.animate(
+				to ? [{ transform: "none" }, { transform: to }] : [{ opacity: 1 }, { opacity: 0, transform: "scale(.92)" }],
+				{ duration: to ? 380 : 220, easing: EASE, fill: "forwards" },
+			);
+			animation.onfinish = () => {
+				done();
+				animation.cancel();
+			};
+		};
+
+		const close = () => {
+			if (!dialog.open || closing) return;
+			hide();
+			backPending = true;
+			history.back();
+		};
+
+		const step = (delta: number) => {
+			if (closing) return;
+			show(index + delta);
+			if (reduceMotion.matches) return;
+			card.animate(
+				[{ opacity: 0, transform: `translateX(${delta * 40}px) rotate(${delta * 2}deg)` }, { opacity: 1, transform: "none" }],
+				{ duration: 300, easing: EASE },
+			);
+		};
+
+		prev.hidden = next.hidden = !multiple;
+
+		// Niente menu "Salva immagine" con il tasto destro né apertura della foto grande
+		// in una nuova scheda con la rotellina: solo sulle foto, il resto della pagina non cambia
+		const block = (event: Event) => event.preventDefault();
+		card.addEventListener("contextmenu", block);
+		items.forEach((link) => {
+			link.addEventListener("contextmenu", block);
+			link.addEventListener("auxclick", block);
+		});
+
+		items.forEach((link, i) => {
+			link.addEventListener("click", (event) => {
+				event.preventDefault();
+				if (dialog.open) return;
+				if (backPending) queued = i;
+				else open(i);
+			});
+		});
+
+		prev.addEventListener("click", (event) => {
+			event.stopPropagation();
+			step(-1);
+		});
+		next.addEventListener("click", (event) => {
+			event.stopPropagation();
+			step(1);
+		});
+		// Un tocco sullo sfondo chiude; un tocco sulla polaroid o sui pulsanti no
+		dialog.addEventListener("click", (event) => {
+			const target = event.target as Element;
+			if (target.closest("[data-viewer-card]") || target.closest(".viewer__nav")) return;
+			close();
+		});
+		dialog.addEventListener("cancel", (event) => {
+			event.preventDefault();
+			close();
+		});
+		dialog.addEventListener("keydown", (event) => {
+			if (!multiple) return;
+			if (event.key === "ArrowLeft") step(-1);
+			else if (event.key === "ArrowRight") step(1);
+		});
+
+		// Swipe orizzontale per scorrere
+		let startX = 0;
+		let startY = 0;
+		card.addEventListener("touchstart", (event) => {
+			startX = event.touches[0].clientX;
+			startY = event.touches[0].clientY;
+		}, { passive: true });
+		card.addEventListener("touchend", (event) => {
+			if (!multiple) return;
+			const dx = event.changedTouches[0].clientX - startX;
+			const dy = event.changedTouches[0].clientY - startY;
+			if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+		});
+
+		// Il tasto indietro del telefono chiude la foto invece di lasciare la pagina
+		window.addEventListener("popstate", () => {
+			if (backPending) {
+				backPending = false;
+				if (queued !== undefined) open(queued);
+				queued = undefined;
+			} else if (dialog.open) {
+				hide();
+			}
+		});
+	}
+</script>
+
+<style>
+	.viewer {
+		width: 100vw;
+		height: 100dvh;
+		max-width: none;
+		max-height: none;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		overflow: hidden;
+	}
+	.viewer[open] {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.viewer::backdrop {
+		background: rgb(10 36 67 / 0.86);
+		backdrop-filter: blur(6px);
+		animation: viewer-fade 0.35s ease both;
+	}
+	.viewer.is-closing::backdrop {
+		animation: viewer-fade 0.3s ease reverse both;
+	}
+	@keyframes viewer-fade {
+		from {
+			opacity: 0;
+		}
+	}
+
+	.viewer__card {
+		--ar: 1;
+		--pad: clamp(10px, 2vw, 18px);
+		margin: 0;
+		padding: var(--pad) var(--pad) 0;
+		background: #fdfcf8;
+		border-radius: 2px;
+		box-shadow:
+			0 30px 60px -20px rgb(0 0 0 / 0.7),
+			0 4px 10px rgb(0 0 0 / 0.3);
+		transform-origin: center;
+		will-change: transform;
+	}
+	/* La foto prende le proporzioni reali prima ancora di caricarsi, così l'animazione parte subito */
+	.viewer__photo {
+		width: min(calc(100vw - 2 * var(--pad) - 128px), calc((100dvh - 200px) * var(--ar)), 1100px);
+		aspect-ratio: var(--ar);
+		background: var(--stone-200) center / cover no-repeat;
+	}
+	.viewer__card {
+		-webkit-touch-callout: none;
+		-webkit-user-select: none;
+		user-select: none;
+	}
+	.viewer__photo img {
+		-webkit-user-drag: none;
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		opacity: 0;
+		transition: opacity 0.25s ease;
+	}
+	.viewer__photo img.is-loaded {
+		opacity: 1;
+	}
+	.viewer__caption {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 2px;
+		padding: 14px 8px 18px;
+		text-align: center;
+	}
+	.viewer__family {
+		font-family: var(--font-display);
+		font-style: italic;
+		font-size: clamp(1.15rem, 2.4vw, 1.5rem);
+		color: var(--ink-900);
+	}
+	.viewer__text {
+		max-width: 48ch;
+		font-size: var(--fs-sm);
+		color: var(--ink-500);
+	}
+
+	.viewer__btn {
+		position: absolute;
+		z-index: 1;
+		width: 44px;
+		height: 44px;
+		border: 0;
+		border-radius: 50%;
+		background: rgb(255 255 255 / 0.15);
+		color: #fff;
+		font-size: 28px;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.viewer__btn:hover {
+		background: rgb(255 255 255 / 0.28);
+	}
+	.viewer__btn[hidden] {
+		display: none;
+	}
+	.viewer__close {
+		top: 12px;
+		right: 12px;
+	}
+	.viewer__nav {
+		top: 50%;
+		transform: translateY(-50%);
+		font-size: 34px;
+		padding-bottom: 4px;
+	}
+	.viewer__prev {
+		left: 12px;
+	}
+	.viewer__next {
+		right: 12px;
+	}
+	.viewer__count {
+		position: absolute;
+		bottom: 14px;
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: rgb(0 0 0 / 0.35);
+		color: #fff;
+		font-size: 14px;
+		font-variant-numeric: tabular-nums;
+	}
+	.viewer__count:empty {
+		display: none;
+	}
+
+	/* Da telefono la foto occupa tutta la larghezza; si scorre con lo swipe e i pulsanti scendono in basso */
+	@media (max-width: 640px) {
+		.viewer__photo {
+			width: min(calc(100vw - 2 * var(--pad) - 24px), calc((100dvh - 230px) * var(--ar)));
+		}
+		.viewer__nav {
+			top: auto;
+			bottom: 8px;
+			transform: none;
+		}
+	}
+</style>

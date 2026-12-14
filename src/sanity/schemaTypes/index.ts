@@ -1,4 +1,5 @@
 import post from './post'
+import selfiePresepe from './selfiePresepe'
 import product from './product'
 import cassaEvent from './cassaEvent'
 import event from './event'
@@ -9,4 +10,4 @@ import songCategory from './songCategory'
 import tag from './tag'
 import youtube from './youtube'
 
-export const schemaTypes = [post, event, recurringEvent, massSpecialDay, song, songCategory, tag, youtube, product, cassaEvent]
+export const schemaTypes = [post, event, recurringEvent, massSpecialDay, song, songCategory, tag, youtube, product, cassaEvent, selfiePresepe]
