@@ -9,7 +9,7 @@ import SendPhoto from "./SendPhoto.astro";
 
 export interface Selfie {
 	_id: string;
-	family: string;
+	family?: string;
 	caption?: string;
 	image: any;
 	alt?: string;
@@ -119,8 +119,8 @@ const countLabel = selfies.length === 1 ? "1 presepe" : `${selfies.length} prese
 									data-family={p.family}
 									data-caption={p.caption}
 								>
-									<img src={p.thumb} width="520" height="520" alt={p.alt || `Il presepe di ${p.family}`} loading="lazy" decoding="async" draggable="false" />
-									<span class="polaroid__family">{p.family}</span>
+									<img src={p.thumb} width="520" height="520" alt={p.alt || (p.family ? `Il presepe di ${p.family}` : "Un presepe di casa")} loading="lazy" decoding="async" draggable="false" />
+									<span class="polaroid__family">{p.family || "\u00a0"}</span>
 								</a>
 							</li>
 						))}

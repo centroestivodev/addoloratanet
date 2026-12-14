@@ -19,8 +19,8 @@ export default defineType({
       name: 'family',
       title: 'Chi ha mandato la foto',
       type: 'string',
-      description: 'Compare scritto sotto la foto. Ad esempio: Famiglia Rossi.',
-      validation: (Rule) => Rule.required().max(60),
+      description: 'Facoltativo: compare scritto sotto la foto. Ad esempio: Famiglia Rossi.',
+      validation: (Rule) => Rule.max(60),
     }),
     defineField({
       name: 'caption',

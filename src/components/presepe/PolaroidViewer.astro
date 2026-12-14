@@ -61,6 +61,7 @@
 			image.alt = link.querySelector("img")?.alt ?? "";
 			card.style.setProperty("--ar", link.dataset.ar ?? "1");
 			family.textContent = link.dataset.family ?? "";
+			family.hidden = !link.dataset.family;
 			text.textContent = link.dataset.caption ?? "";
 			text.hidden = !link.dataset.caption;
 			count.textContent = multiple ? `${index + 1} / ${items.length}` : "";
